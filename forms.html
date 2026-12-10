@@ -85,6 +85,18 @@ input[type="text"]{
 }
 input[type="text"]:focus{ outline:none; border-color:var(--slate); box-shadow:0 0 0 3px rgba(79,109,134,.18); }
 input[type="text"]:disabled{ opacity:.5; cursor:not-allowed; }
+select{
+  width:100%; padding:12px 40px 12px 14px; font-size:15px; font-family:'Inter', sans-serif;
+  border:1.5px solid var(--hair); border-radius:10px; background-color:var(--paper); color:var(--ink); cursor:pointer;
+  -webkit-appearance:none; appearance:none;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%234F6D86' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat:no-repeat; background-position:right 14px center; background-size:16px;
+  transition:border-color .15s ease, box-shadow .15s ease;
+}
+select:invalid{ color:var(--muted); }
+select option{ color:var(--ink); }
+select:focus{ outline:none; border-color:var(--slate); box-shadow:0 0 0 3px rgba(79,109,134,.18); }
+select.invalid{ border-color:var(--error); box-shadow:0 0 0 3px rgba(181,68,61,.1); }
 #studentNumber{ font-family:'IBM Plex Mono', monospace; letter-spacing:.02em; }
 input.invalid{ border-color:var(--error); box-shadow:0 0 0 3px rgba(181,68,61,.1); }
 input.valid{ border-color:var(--teal); box-shadow:0 0 0 3px rgba(76,118,87,.12); }
@@ -185,6 +197,16 @@ button.submit:disabled{ opacity:.6; cursor:not-allowed; }
         <p class="field-error" id="fullNameError" aria-live="polite">Please enter your name.</p>
       </div>
 
+      <div class="field">
+        <label for="track">Track</label>
+        <select id="track" required>
+          <option value="" selected disabled>Choose your track</option>
+          <option value="LOA">LOA (Legal Office Administration)</option>
+          <option value="MOA">MOA (Medical Office Administration)</option>
+        </select>
+        <p class="field-error" id="trackError" aria-live="polite">Please choose your track.</p>
+      </div>
+
       <div class="field" role="radiogroup" aria-labelledby="remarksLabel">
         <span class="legend" id="remarksLabel">Remarks</span>
         <div class="choice-row">
@@ -229,11 +251,12 @@ button.submit:disabled{ opacity:.6; cursor:not-allowed; }
      PASTE your Google Apps Script Web App URL here (see SETUP-FORMS.md).
      It ends in /exec and writes each submission into the HTE sheet.
      ------------------------------------------------------------------ */
-  var FORMS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyhltyBlPWRcZbZZg85WZCHVhcBZOzXss2z6UT4JKrh2sJ6IvAKFRnAx-izHN3I29RVhA/exec";
+  var FORMS_SCRIPT_URL = "PASTE_YOUR_FORMS_WEB_APP_URL_HERE";
 
   var form = document.getElementById('workForm');
   var sn = document.getElementById('studentNumber');
   var nameEl = document.getElementById('fullName');
+  var trackEl = document.getElementById('track');
   var placeEl = document.getElementById('placeOfWork');
   var posEl = document.getElementById('position');
   var workFields = document.getElementById('workFields');
@@ -275,6 +298,7 @@ button.submit:disabled{ opacity:.6; cursor:not-allowed; }
     show('remarksError', false);
   }
   radios.forEach(function(r){ r.addEventListener('change', applyRemarks); });
+  trackEl.addEventListener('change', function(){ trackEl.classList.remove('invalid'); show('trackError', false); });
 
   form.addEventListener('submit', function(e){
     e.preventDefault();
@@ -285,6 +309,7 @@ button.submit:disabled{ opacity:.6; cursor:not-allowed; }
 
     var snOk = validateSN();
     var nameOk = nameEl.value.trim().length > 1;
+    var trackOk = trackEl.value === 'LOA' || trackEl.value === 'MOA';
     var remarkVal = remarks();
     var working = remarkVal === 'Working';
     var placeOk = !working || placeEl.value.trim().length > 0;
@@ -294,13 +319,15 @@ button.submit:disabled{ opacity:.6; cursor:not-allowed; }
     placeEl.classList.toggle('invalid', working && !placeOk);
     posEl.classList.toggle('invalid', working && !posOk);
     show('fullNameError', !nameOk);
+    trackEl.classList.toggle('invalid', !trackOk);
+    show('trackError', !trackOk);
     show('remarksError', !remarkVal);
     show('placeOfWorkError', working && !placeOk);
     show('positionError', working && !posOk);
 
-    if (!snOk || !nameOk || !remarkVal || !placeOk || !posOk){
+    if (!snOk || !nameOk || !trackOk || !remarkVal || !placeOk || !posOk){
       setStatus('Please complete the highlighted fields.', 'error');
-      if (!snOk) sn.focus(); else if (!nameOk) nameEl.focus();
+      if (!snOk) sn.focus(); else if (!nameOk) nameEl.focus(); else if (!trackOk) trackEl.focus();
       return;
     }
 
@@ -314,7 +341,8 @@ button.submit:disabled{ opacity:.6; cursor:not-allowed; }
       + '&name=' + encodeURIComponent(nameEl.value.trim())
       + '&placeOfWork=' + encodeURIComponent(working ? placeEl.value.trim() : '')
       + '&position=' + encodeURIComponent(working ? posEl.value.trim() : '')
-      + '&remarks=' + encodeURIComponent(remarkVal);
+      + '&remarks=' + encodeURIComponent(remarkVal)
+      + '&track=' + encodeURIComponent(trackEl.value);
 
     fetch(url)
       .then(function(res){ return res.json(); })
@@ -325,6 +353,7 @@ button.submit:disabled{ opacity:.6; cursor:not-allowed; }
           overlay.classList.remove('show'); void overlay.offsetWidth; overlay.classList.add('show');
           form.reset();
           sn.classList.remove('valid', 'invalid');
+          trackEl.classList.remove('invalid');
           applyRemarks();
         } else {
           setStatus(result.message || 'Something went wrong. Please try again.', 'error');
